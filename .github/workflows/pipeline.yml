@@ -192,8 +192,17 @@ jobs:
       - name: Descargar código
         uses: actions/checkout@v5
 
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
       - name: Construir imagen trazable
-        run: docker build --tag "${IMAGE_NAME}:${IMAGE_TAG}" .
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: "${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}"
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
       - name: Verificar usuario no root
         run: |
@@ -220,8 +229,16 @@ jobs:
       - name: Descargar código
         uses: actions/checkout@v5
 
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
       - name: Construir imagen para el stack
-        run: docker build --tag "${IMAGE_NAME}:${IMAGE_TAG}" .
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: "${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}"
+          cache-from: type=gha
 
       - name: Inicializar Docker Swarm
         run: docker swarm init
@@ -440,9 +457,12 @@ jobs:
           echo "GRAF_URL=https://${GRAF_HOST}" >> "$GITHUB_ENV"
 
           # Validar disponibilidad, API de negocio (para poblar métricas HTTP) y /actuator/prometheus desde Internet
-          curl -sf "https://${APP_HOST}/actuator/health" | grep -q '"status":"UP"'
-          curl -sf "https://${APP_HOST}/api/pagos" >/dev/null
-          curl -sf "https://${APP_HOST}/actuator/prometheus" | grep -q 'application="pagos-svc"'
+          # Nota: se almacena la respuesta en variable para evitar SIGPIPE (curl exit 23) con grep -q bajo pipefail
+          HEALTH_BODY="$(curl -sf --retry 3 --retry-delay 3 "https://${APP_HOST}/actuator/health")"
+          echo "${HEALTH_BODY}" | grep -q '"status":"UP"'
+          curl -sf --retry 3 --retry-delay 3 "https://${APP_HOST}/api/pagos" >/dev/null
+          PROM_BODY="$(curl -sf --retry 3 --retry-delay 3 "https://${APP_HOST}/actuator/prometheus")"
+          echo "${PROM_BODY}" | grep -q 'application="pagos-svc"'
 
           # Calcular tiempo de despliegue y réplicas Ready
           END_TS="$(date +%s)"
