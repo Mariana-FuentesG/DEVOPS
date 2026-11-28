@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import cl.duoc.casoEjemplo.pagos.dto.PagoRequest;
 import cl.duoc.casoEjemplo.pagos.model.Pago;
 import cl.duoc.casoEjemplo.pagos.service.PagoService;
 
@@ -37,14 +38,14 @@ public class PagoController {
     }
 
     @PostMapping
-    public ResponseEntity<Pago> crear(@Valid @RequestBody Pago recurso) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(recurso));
+    public ResponseEntity<Pago> crear(@Valid @RequestBody PagoRequest recurso) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(recurso.toEntity()));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<Pago> actualizar(@PathVariable Long id,
-            @Valid @RequestBody Pago datos) {
-        return service.update(id, datos).map(ResponseEntity::ok)
+            @Valid @RequestBody PagoRequest datos) {
+        return service.update(id, datos.toEntity()).map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
