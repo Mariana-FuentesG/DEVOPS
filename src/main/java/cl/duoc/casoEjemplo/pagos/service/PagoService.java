@@ -43,4 +43,13 @@ public class PagoService {
             return true;
         }).orElse(false);
     }
+
+    // DEMO IE6 (calidad): funcionalidad nueva SIN pruebas unitarias.
+    // Baja la cobertura JaCoCo bajo el 100% exigido y el pipeline debe detenerse.
+    public java.math.BigDecimal totalPorEstado(String estado) {
+        return repository.findAll().stream()
+                .filter(p -> estado.equalsIgnoreCase(p.getEstado()))
+                .map(Pago::getMonto)
+                .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
+    }
 }
