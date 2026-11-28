@@ -367,7 +367,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Instalar kubectl
-        uses: azure/setup-kubectl@v4
+        uses: azure/setup-kubectl@v5
         with:
           version: v1.31.0
 
