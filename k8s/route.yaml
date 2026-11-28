@@ -1,0 +1,15 @@
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: pagos-svc
+  labels:
+    app: pagos-svc
+spec:
+  to:
+    kind: Service
+    name: pagos-svc
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

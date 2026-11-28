@@ -1,0 +1,41 @@
+# Stack local de observabilidad (opcional para validación local de IE1 y IE3)
+# Uso desde la raíz del repo:
+#   docker compose -f docker-compose.yml -f monitoring/docker-compose.observability.yml up -d --build
+#
+# Accesos:
+#   - Microservicio Pagos : http://localhost:8080  (métricas: /actuator/prometheus)
+#   - Prometheus          : http://localhost:9090
+#   - Pushgateway         : http://localhost:9091
+#   - Grafana             : http://localhost:3000  (admin / admin)
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    container_name: pagos-prometheus
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      - pagos-svc
+      - pushgateway
+
+  pushgateway:
+    image: prom/pushgateway:v1.11.0
+    container_name: pagos-pushgateway
+    restart: unless-stopped
+    ports:
+      - "9091:9091"
+
+  grafana:
+    image: grafana/grafana:11.5.2
+    container_name: pagos-grafana
+    restart: unless-stopped
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus

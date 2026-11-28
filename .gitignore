@@ -1,0 +1,10 @@
+target/
+.idea/
+.vscode/
+*.iml
+.env
+.env.*
+secrets.txt
+k8s/rendered/
+monitoring/reports/
+infra/reports/
