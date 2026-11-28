@@ -1,0 +1,68 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  labels:
+    app: prometheus
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+
+    rule_files:
+      - /etc/prometheus/alert.rules.yml
+
+    scrape_configs:
+      - job_name: 'pagos-svc'
+        metrics_path: '/actuator/prometheus'
+        static_configs:
+          - targets: ['pagos-svc:8080']
+            labels:
+              service: 'pagos-svc'
+              env: 'cloud'
+
+      - job_name: 'pushgateway'
+        honor_labels: true
+        static_configs:
+          - targets: ['pushgateway:9091']
+
+  alert.rules.yml: |
+    groups:
+      - name: pagos-observabilidad
+        rules:
+          - alert: PagosServicioCaido
+            expr: up{job="pagos-svc"} == 0
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Microservicio pagos-svc no disponible"
+              description: "Prometheus no logra scrapear /actuator/prometheus de pagos-svc hace mas de 1 minuto."
+
+          - alert: PagosErrores5xxDetectados
+            expr: increase(http_server_requests_seconds_count{application="pagos-svc",status=~"5.."}[5m]) > 0
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Errores HTTP 5xx en pagos-svc"
+              description: "Se registraron errores de servidor 5xx en pagos-svc durante los ultimos 5 minutos."
+
+          - alert: PagosCpuAlta
+            expr: process_cpu_usage{application="pagos-svc"} > 0.70
+            for: 2m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Uso alto de CPU en pagos-svc (>70%)"
+              description: "El proceso JVM supera 70% de CPU sostenido por 2 minutos."
+
+          - alert: PagosCoberturaBaja
+            expr: pagos_cicd_test_coverage_percent < 80
+            for: 1m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Cobertura de pruebas JaCoCo bajo 80%"
+              description: "El ultimo pipeline reporto cobertura JaCoCo inferior al umbral minimo."

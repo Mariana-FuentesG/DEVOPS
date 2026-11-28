@@ -1,0 +1,17 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: 'pagos-svc'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['pagos-svc:8080']
+        labels:
+          service: 'pagos-svc'
+          env: 'local'
+
+  - job_name: 'pushgateway'
+    honor_labels: true
+    static_configs:
+      - targets: ['pushgateway:9091']

@@ -15,9 +15,11 @@ FROM eclipse-temurin:25-jre-alpine
 WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
 RUN addgroup -S app \
-    && adduser -S -G app app
+    && adduser -S -G app app \
+    && chgrp -R 0 /app \
+    && chmod -R g=u /app
 USER app
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
-    CMD wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1
+    CMD wget -q -O /dev/null http://127.0.0.1:8080/actuator/health || exit 1
 ENTRYPOINT ["java", "-jar", "app.jar"]

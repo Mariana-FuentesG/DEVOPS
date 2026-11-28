@@ -1,0 +1,143 @@
+{
+  "title": "Pagos (TicketWave) - Observabilidad y CI/CD (EP3)",
+  "uid": "pagos-ep3-dashboard",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "tags": ["ep3", "pagos-svc", "devops", "cicd"],
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Disponibilidad del Microservicio (up)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 5 },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }
+          ]
+        }
+      },
+      "targets": [
+        { "expr": "up{job=\"pagos-svc\"}", "legendFormat": "pagos-svc" }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "gauge",
+      "title": "CI/CD - Cobertura de Pruebas JaCoCo (%)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 5 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 80 },
+              { "color": "green", "value": 95 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        { "expr": "pagos_cicd_test_coverage_percent", "legendFormat": "Cobertura JaCoCo" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "CI/CD - Tiempo de Despliegue (s)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 5 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      },
+      "targets": [
+        { "expr": "pagos_cicd_deploy_duration_seconds", "legendFormat": "Duración Deploy" }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Errores HTTP 5xx Registrados",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 5 },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum(http_server_requests_seconds_count{application=\"pagos-svc\",status=~\"5..\"}) or vector(0)",
+          "legendFormat": "HTTP 5xx"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Uso de CPU (Proceso JVM / Contenedor)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 5, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": { "unit": "percentunit", "min": 0, "max": 1 }
+      },
+      "targets": [
+        { "expr": "process_cpu_usage{application=\"pagos-svc\"}", "legendFormat": "CPU JVM" },
+        { "expr": "system_cpu_usage{application=\"pagos-svc\"}", "legendFormat": "CPU Sistema" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Uso de Memoria JVM / Contenedor (Bytes)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 12, "y": 5, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": { "unit": "bytes" }
+      },
+      "targets": [
+        { "expr": "sum(jvm_memory_used_bytes{application=\"pagos-svc\",area=\"heap\"})", "legendFormat": "Heap Usado" },
+        { "expr": "sum(jvm_memory_committed_bytes{application=\"pagos-svc\",area=\"heap\"})", "legendFormat": "Heap Reservado" },
+        { "expr": "sum(jvm_memory_max_bytes{application=\"pagos-svc\",area=\"heap\"})", "legendFormat": "Heap Máximo" }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Tasa de Requests HTTP y Errores 4xx / 5xx (req/s)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 13, "w": 18, "h": 8 },
+      "targets": [
+        { "expr": "sum(rate(http_server_requests_seconds_count{application=\"pagos-svc\"}[1m])) or vector(0)", "legendFormat": "Total req/s" },
+        { "expr": "sum(rate(http_server_requests_seconds_count{application=\"pagos-svc\",status=~\"5..\"}[1m])) or vector(0)", "legendFormat": "Errores 5xx/s" },
+        { "expr": "sum(rate(http_server_requests_seconds_count{application=\"pagos-svc\",status=~\"4..\"}[1m])) or vector(0)", "legendFormat": "Errores 4xx/s" }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Pods Ready en Kubernetes",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 18, "y": 13, "w": 6, "h": 8 },
+      "targets": [
+        { "expr": "pagos_k8s_ready_replicas", "legendFormat": "Pods Ready" }
+      ]
+    }
+  ]
+}
