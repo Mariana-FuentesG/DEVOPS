@@ -178,7 +178,7 @@ curl http://localhost:8080/actuator/prometheus | head -n 20
 | Calidad y seguridad de código | SonarCloud Quality Gate | Job `sonarqube` (`-Dsonar.qualitygate.wait=true`) |
 | Vulnerabilidades en dependencias e imagen | Snyk SCA + Trivy + Dependabot | Jobs `security` (`high`) y `build` (`CRITICAL,HIGH`) |
 | Secretos, Dockerfile, K8s y dashboard | Script propio [audit/auditoria.sh](audit/auditoria.sh) | Job `audit` (`exit 1` si encuentra fallas) |
-| Flujo de ramas y entorno productivo | Pull Requests + `environment: production` | PRs `#6` y `#7` con 5 compuertas sin `continue-on-error` (el rol colaborador no permite editar Branch Protection en `Settings`) |
+| Flujo de ramas protegido | GitHub Ruleset *Proteccion main y develop (EP3 IE5)* + `environment: production` | `main` y `develop` exigen Pull Request con 1 aprobación, conversaciones resueltas y los 5 checks en verde (`test`, `audit`, `security`, `sonarqube`, `build`); se bloquean force push y borrado de rama |
 
 ### Enlaces en vivo (OpenShift Sandbox y GitHub Actions)
 
@@ -192,11 +192,12 @@ curl http://localhost:8080/actuator/prometheus | head -n 20
 - Pushgateway: <https://pushgateway-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com>
 - SonarCloud: <https://sonarcloud.io/project/overview?id=benjamin1275_pagos-svc-ep3>
 - Ejecución completa en verde (7/7 jobs): <https://github.com/Mariana-FuentesG/DEVOPS/actions/runs/46101661607>
-- Prueba de freno IE6 (PR `#7` cerrado y ejecución en rojo): <https://github.com/Mariana-FuentesG/DEVOPS/pull/7> y <https://github.com/Mariana-FuentesG/DEVOPS/actions/runs/46102264810>
+- Prueba de freno IE6 por seguridad (PR `#7` cerrado y ejecución en rojo): <https://github.com/Mariana-FuentesG/DEVOPS/pull/7> y <https://github.com/Mariana-FuentesG/DEVOPS/actions/runs/46102264810>
+- Prueba de freno IE6 por calidad (PR `#24`, cobertura 92% < 100%): <https://github.com/Mariana-FuentesG/DEVOPS/pull/24> y <https://github.com/Mariana-FuentesG/DEVOPS/actions/runs/46171939406>
 
 ### Freno automático del pipeline (IE6)
 
-Ninguna compuerta usa `continue-on-error: true`. Si falla la cobertura, SonarCloud, Snyk, Trivy o `audit/auditoria.sh`, el pipeline se detiene en rojo y deja `build`, `deploy` y `deploy-cloud` en `Skipped`. El detalle de la prueba provocada con un secreto ficticio está en [docs/05_Observabilidad_y_EP3.md](docs/05_Observabilidad_y_EP3.md).
+Ninguna compuerta usa `continue-on-error: true`. Si falla la cobertura, SonarCloud, Snyk, Trivy o `audit/auditoria.sh`, el pipeline se detiene en rojo y deja `build`, `deploy` y `deploy-cloud` en `Skipped`. Se demostraron dos casos: una falla de seguridad (secreto ficticio, PR `#7`) y una falla de calidad (funcionalidad sin pruebas que baja la cobertura a 92%, PR `#24`). El detalle está en [docs/05_Observabilidad_y_EP3.md](docs/05_Observabilidad_y_EP3.md).
 
 ## Documentación adicional
 
@@ -209,7 +210,7 @@ Ninguna compuerta usa `continue-on-error: true`. Si falla la cobertura, SonarClo
 
 ## Uso de inteligencia artificial
 
-En EP2 se utilizó *GitHub Copilot* (GitHub, 2026) como apoyo para revisar requisitos, proponer la estructura inicial del pipeline y resolver incidencias técnicas. En EP3 se consultó a *Gemini 2.5 Pro* (Google, 2026) para resolver dudas técnicas, revisar configuraciones de Kubernetes, Prometheus/Grafana y depurar errores del workflow en GitHub Actions, siguiendo las orientaciones de uso ético de Bibliotecas Duoc UC (2025). Todo el contenido técnico fue revisado y probado en ejecuciones reales, y las justificaciones, conclusiones y reflexiones individuales fueron escritas de forma propia.
+En EP2 se utilizó *GitHub Copilot* (GitHub, 2026) como apoyo para revisar requisitos, proponer la estructura inicial del pipeline y resolver incidencias técnicas. En EP3 se consultó a *Gemini 2.5 Pro* (Google, 2026) para resolver dudas técnicas, revisar configuraciones de Kubernetes, Prometheus/Grafana y depurar errores del workflow en GitHub Actions. También se usó *Claude Opus 5.5* (Anthropic, 2026) para revisar el repositorio contra la pauta y documentar las reglas de protección de ramas, siguiendo las orientaciones de uso ético de Bibliotecas Duoc UC (2025). Todo el contenido técnico fue revisado y probado en ejecuciones reales, y las justificaciones, conclusiones y reflexiones individuales fueron escritas de forma propia.
 
 ## Reflexiones individuales
 
@@ -231,6 +232,7 @@ Aunque surgieron problemas durante el desarrollo de la misma como la falta de ti
 
 ## Referencias
 
+- Anthropic. (2026). *Claude Opus 5.5* (versión de noviembre) [Modelo Grande de Lenguaje]. <https://claude.ai/>
 - Bibliotecas Duoc UC. (2025). *Uso ético de la inteligencia artificial: cita y referencia en APA*. <https://bibliotecas.duoc.cl/ia>
 - GitHub. (2026). *GitHub Copilot* (versión de noviembre) [Modelo Grande de Lenguaje]. <https://github.com/features/copilot>
 - Google. (2026). *Gemini 2.5 Pro* (versión de noviembre) [Modelo Grande de Lenguaje]. <https://gemini.google.com/>

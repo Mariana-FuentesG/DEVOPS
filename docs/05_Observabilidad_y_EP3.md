@@ -50,9 +50,24 @@ Ningún job de calidad, seguridad o cumplimiento tiene `continue-on-error: true`
 | Dependencias Maven sin CVEs altos/críticos actualizables | Snyk SCA + Dependabot | Job `security` corre `snyk test --severity-threshold=high --fail-on=upgradable` |
 | Imagen Docker sin CVEs críticos/altos parcheables | Trivy (`aquasecurity/trivy-action`) | Job `build` escanea con `severity: CRITICAL,HIGH` y `exit-code: 1` |
 | Sin secretos en código, contenedor no-root, manifiestos K8s y dashboard completo | Script propio `audit/auditoria.sh` | Job `audit` corta el flujo con `exit 1` ante cualquier hallazgo |
-| Revisión y checks antes de integrar a `main` / `develop` | Pull Requests + `environment: production` en `pipeline.yml` | Integración vía PR (`#6`, `#7`) y 5 compuertas sin `continue-on-error` (ver nota abajo) |
+| Revisión y checks antes de integrar a `main` / `develop` | GitHub Ruleset (Branch Protection) + `environment: production` en `pipeline.yml` | El merge queda bloqueado hasta tener 1 aprobación y los 5 checks obligatorios en verde (ver sección 3.1) |
 
-> **Nota sobre Branch Protection Rules en GitHub:** El repositorio `Mariana-FuentesG/DEVOPS` se mantuvo desde la EP2 para no perder el historial de commits y entregas anteriores. Como la propietaria (`admin`) del repositorio es `Mariana-FuentesG` y la EP3 se trabajó desde la cuenta colaboradora `Benjamin1275` (permiso `push`), GitHub no habilita modificar las reglas de *Branch Protection* ni aprobadores de *Environment* en `Settings`. Para cubrir ese control en el flujo de trabajo se mantienen 5 compuertas bloqueantes sin `continue-on-error` (`test`, `audit`, `security`, `sonarqube` y `build` con Trivy), el entorno `environment: production` en `deploy-cloud` y el trabajo por Pull Requests (`#6` y prueba de freno `#7`).
+### 3.1 Reglas de protección de ramas (Branch Protection / Ruleset)
+
+En `Settings → Rules → Rulesets` del repositorio se configuró el ruleset **Proteccion main y develop (EP3 IE5)**, activo sobre `main` y `develop`:
+
+| Regla | Configuración | Qué asegura |
+| --- | --- | --- |
+| Require a pull request before merging | 1 aprobación obligatoria, se descartan aprobaciones antiguas si hay nuevos commits y se exige resolver las conversaciones | Ningún cambio llega a producción sin revisión de otra persona (trazabilidad y control de cambios) |
+| Require status checks to pass | `Pruebas y cobertura (JaCoCo)`, `Auditoría de cumplimiento (secretos, Docker, K8s)`, `Análisis de seguridad (Snyk)`, `Quality Gate (SonarCloud)`, `Construir imagen Docker y escanear (Trivy)` | El botón de merge queda bloqueado si falla cualquier compuerta de calidad o seguridad |
+| Block force pushes | Activado | No se puede reescribir el historial de las ramas protegidas |
+| Restrict deletions | Activado | No se pueden borrar `main` ni `develop` |
+
+Con esto el control queda en dos niveles: el pipeline detiene `build`, `deploy` y `deploy-cloud` cuando falla una compuerta (IE6), y GitHub impide integrar el cambio a la rama protegida mientras esa compuerta siga en rojo o falte la revisión.
+
+![Ruleset de protección de ramas en GitHub](evidencias-ep3/branch_protection.png)
+
+![Pull Request bloqueado por la protección de rama](evidencias-ep3/merge_bloqueado.png)
 
 ## 4. Métricas del dashboard (IE3)
 
@@ -139,6 +154,15 @@ Todas las capturas corresponden a ejecuciones reales en GitHub Actions y Red Hat
 
 ![Freno automático del pipeline en GitHub Actions](evidencias-ep3/demo_freno.png)
 
+**Caso 1 — Falla crítica de seguridad (PR `#7`):** se inyectó un secreto ficticio; el job `audit` falló y el resto del flujo quedó en `skipped`.
+
+**Caso 2 — Falla crítica de calidad (PR `#24`):** se agregó el método `PagoService.totalPorEstado` sin pruebas unitarias. La regla `jacoco:check` del `pom.xml` exige 100% de cobertura de líneas y la cobertura bajó a 92%, por lo que `mvn -B verify` terminó en `BUILD FAILURE` (*"lines covered ratio is 0.92, but expected minimum is 1.00"*). El job `Pruebas y cobertura (JaCoCo)` falló, `sonarqube`, `build`, `deploy` y `deploy-cloud` quedaron en `skipped` y el ruleset de `develop` bloqueó el merge. El PR se cerró sin mergear.
+
+- PR de freno por calidad: <https://github.com/Mariana-FuentesG/DEVOPS/pull/24>
+- Ejecución en rojo: <https://github.com/Mariana-FuentesG/DEVOPS/actions/runs/46171939406>
+
+![Freno del pipeline por cobertura insuficiente](evidencias-ep3/demo_freno_calidad.png)
+
 ## 7. Conclusiones
 
 Como conclusión final, pasamos de compilar, probar y desplegar de manera local a tener visibilidad real en un entorno como lo es la nube, con logs, métricas, alertas y dashboard, pudiéndonos acercar un poco más a lo que sería realmente un despliegue y un flujo CI/CD en producción de manera controlada y en un entorno seguro, lo cual me ayudará y nos ayudará a futuro a comprender de manera más sencilla conceptos, herramientas, flujos y el cómo funciona realmente un flujo CI/CD en producción.
@@ -151,8 +175,9 @@ Aunque surgieron problemas durante el desarrollo de la misma como la falta de ti
 
 ## Uso de inteligencia artificial y referencias
 
-Para consultas técnicas de configuración de Kubernetes, observabilidad y depuración del flujo en GitHub Actions se utilizó *Gemini 2.5 Pro* (Google, 2026) y, en la etapa previa de EP2, *GitHub Copilot* (GitHub, 2026), siguiendo la guía de uso ético de Bibliotecas Duoc UC (2025).
+Para consultas técnicas de configuración de Kubernetes, observabilidad y depuración del flujo en GitHub Actions se utilizó *Gemini 2.5 Pro* (Google, 2026) y, en la etapa previa de EP2, *GitHub Copilot* (GitHub, 2026). Además se usó *Claude Opus 5.5* (Anthropic, 2026) para revisar el repositorio contra la pauta de la EP3 y redactar la documentación de las reglas de protección de ramas, siguiendo la guía de uso ético de Bibliotecas Duoc UC (2025).
 
+- Anthropic. (2026). *Claude Opus 5.5* (versión de noviembre) [Modelo Grande de Lenguaje]. <https://claude.ai/>
 - Bibliotecas Duoc UC. (2025). *Uso ético de la inteligencia artificial: cita y referencia en APA*. <https://bibliotecas.duoc.cl/ia>
 - GitHub. (2026). *GitHub Copilot* (versión de noviembre) [Modelo Grande de Lenguaje]. <https://github.com/features/copilot>
 - Google. (2026). *Gemini 2.5 Pro* (versión de noviembre) [Modelo Grande de Lenguaje]. <https://gemini.google.com/>
