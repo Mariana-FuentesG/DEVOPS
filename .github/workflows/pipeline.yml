@@ -25,7 +25,7 @@ jobs:
       coverage_pct: ${{ steps.jacoco_pct.outputs.coverage_pct }}
     steps:
       - name: Descargar código
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Configurar Java
         uses: actions/setup-java@v5
@@ -75,7 +75,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Descargar código
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Ejecutar auditoría automatizada
         run: bash audit/auditoria.sh
@@ -88,7 +88,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Descargar código
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Configurar Java
         uses: actions/setup-java@v5
@@ -132,7 +132,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Descargar código (historial completo)
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -190,7 +190,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Descargar código
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Configurar Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -227,7 +227,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Descargar código
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Configurar Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -336,7 +336,7 @@ jobs:
         run: echo "DEPLOY_START_TS=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Descargar código
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Calcular nombre de imagen en GHCR (minúsculas)
         run: |
