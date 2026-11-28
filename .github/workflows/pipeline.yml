@@ -196,7 +196,7 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Construir imagen trazable
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           load: true
@@ -233,7 +233,7 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Construir imagen para el stack
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           load: true
@@ -355,7 +355,7 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Construir y publicar imagen en GHCR
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64
