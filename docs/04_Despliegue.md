@@ -14,7 +14,7 @@ mvn spring-boot:run
 URLs en `http://localhost:8080`:
 
 | Recurso | URL |
-|---------|-----|
+| --- | --- |
 | Página de presentación | `/` |
 | Swagger UI | `/swagger-ui/index.html` |
 | OpenAPI yaml | `/v3/api-docs.yaml` |
@@ -89,5 +89,5 @@ H2 en memoria (se pierde al detener el contenedor), configurable en `src/main/re
 ## Variables de entorno
 
 | Variable | Defecto | Descripción |
-|----------|---------|-------------|
+| --- | --- | --- |
 | `PORT` | `8080` | Puerto del servidor y mapeo del contenedor |

@@ -6,14 +6,15 @@ usa Spring Boot, Java 25, Maven, Spring Data JPA y una base H2 en memoria.
 ## Tecnologías
 
 | Componente | Tecnología |
-|---|---|
+| --- | --- |
 | Aplicación | Spring Boot 4.0.10 |
 | Lenguaje | Java 25 |
 | Persistencia | Spring Data JPA + H2 |
 | Documentación | springdoc OpenAPI, Swagger UI y ReDoc |
 | Pruebas | JUnit, Mockito, MockMvc y Cucumber |
 | Cobertura | JaCoCo con mínimo de 100% de líneas |
-| Entrega | Docker, Docker Compose y GitHub Actions |
+| Entrega | Docker, Docker Compose, GitHub Actions y OpenShift (Kubernetes) |
+| Observabilidad | Spring Boot Actuator, Prometheus, Pushgateway y Grafana |
 
 ## Ejecución local
 
@@ -29,7 +30,7 @@ cambiarse con `PORT`.
 ## API
 
 | Método | Ruta | Resultado |
-|---|---|---|
+| --- | --- | --- |
 | GET | `/api/pagos` | Lista pagos |
 | GET | `/api/pagos/{id}` | Obtiene un pago o responde 404 |
 | POST | `/api/pagos` | Crea un pago y responde 201 |
@@ -143,15 +144,15 @@ conflictos al publicar el puerto 8080.
 
 ## Evidencias de la EP3
 
-La Evaluación Parcial 3 extiende la base de EP2 **sin reemplazar ni desactivar** ninguno de los controles previos. El detalle técnico y las plantillas de registro se encuentran en [docs/05_Observabilidad_y_EP3.md](docs/05_Observabilidad_y_EP3.md).
+La Evaluación Parcial 3 suma sobre lo construido en EP2 manteniendo todos los controles anteriores activos. El detalle del pipeline, las decisiones técnicas y las capturas de ejecución están en [docs/05_Observabilidad_y_EP3.md](docs/05_Observabilidad_y_EP3.md).
 
-### Endpoints de observabilidad incorporados (IE1)
+### Observabilidad incorporada (IE1)
 
-- Salud general y probes Kubernetes: `/actuator/health`, `/actuator/health/readiness`, `/actuator/health/liveness`
-- Métricas en formato Prometheus: `/actuator/prometheus` (etiqueta `application="pagos-svc"`, CPU, memoria JVM, requests HTTP y errores 5xx)
-- Logs estructurados en salida estándar (ISO-8601) recolectados por Kubernetes / OpenShift (`oc logs -l app=pagos-svc`)
+- Salud y probes de Kubernetes: `/actuator/health`, `/actuator/health/readiness` y `/actuator/health/liveness`.
+- Métricas para Prometheus: `/actuator/prometheus` (con la etiqueta `application="pagos-svc"`, CPU, memoria JVM, requests HTTP y errores 5xx).
+- Logs con marca de tiempo ISO-8601 en salida estándar, consultables en OpenShift con `oc logs -l app=pagos-svc`.
 
-Verificación local rápida del stack completo con Prometheus + Pushgateway + Grafana:
+Para probar el stack local con Prometheus, Pushgateway y Grafana:
 
 ```bash
 docker compose -f docker-compose.yml -f monitoring/docker-compose.observability.yml up -d --build
@@ -159,41 +160,43 @@ curl http://localhost:8080/actuator/health
 curl http://localhost:8080/actuator/prometheus | head -n 20
 ```
 
-### Despliegue orquestado en Kubernetes Cloud (IE2)
+### Despliegue en Kubernetes en la nube (IE2)
 
-- Manifiestos versionados en `k8s/` (`deployment.yaml`, `service.yaml`, `route.yaml`, `hpa.yaml`) y stack de observabilidad integrado en `k8s/monitoring/` (`prometheus-config.yaml`, `prometheus.yaml`, `pushgateway.yaml`, `grafana.yaml`).
-- El job `deploy-cloud` de [pipeline.yml](.github/workflows/pipeline.yml) construye y publica la imagen en **GitHub Container Registry (`ghcr.io`)**, aplica automáticamente los manifiestos con `kubectl apply` en **Red Hat OpenShift Developer Sandbox** (Kubernetes en la nube), verifica `/actuator/health` y `/actuator/prometheus` por HTTPS público y empuja cobertura y tiempo de despliegue al Pushgateway.
+- Manifiestos versionados en `k8s/` (`deployment.yaml`, `service.yaml`, `route.yaml`, `hpa.yaml`) junto con el stack de monitoreo en `k8s/monitoring/` (`prometheus-config.yaml`, `prometheus.yaml`, `pushgateway.yaml`, `grafana.yaml`).
+- El job `deploy-cloud` en [pipeline.yml](.github/workflows/pipeline.yml) publica la imagen en GitHub Container Registry (`ghcr.io`), aplica los manifiestos con `kubectl apply` en Red Hat OpenShift Developer Sandbox, comprueba `/actuator/health` y `/actuator/prometheus` por HTTPS y envía cobertura y tiempo de despliegue al Pushgateway.
 
-### Dashboard versionado con las 4 métricas clave (IE3)
+### Dashboard con las 4 métricas clave (IE3)
 
-- Dashboard Grafana versionado como código en [monitoring/grafana-dashboard.json](monitoring/grafana-dashboard.json), aprovisionado automáticamente como ConfigMap (`grafana-dashboard-ep3`) por el pipeline junto con el datasource de Prometheus.
-- Métricas integradas: **tiempo de despliegue** (`pagos_cicd_deploy_duration_seconds`), **cobertura de pruebas** (`pagos_cicd_test_coverage_percent`), **uso de CPU y memoria** (`process_cpu_usage`, `jvm_memory_used_bytes`) y **errores 5xx / disponibilidad** (`http_server_requests_seconds_count`, `up`).
+- El panel de Grafana está versionado en [monitoring/grafana-dashboard.json](monitoring/grafana-dashboard.json) y el pipeline lo carga como ConfigMap (`grafana-dashboard-ep3`).
+- Incluye tiempo de despliegue (`pagos_cicd_deploy_duration_seconds`), cobertura de pruebas (`pagos_cicd_test_coverage_percent`), uso de CPU y memoria (`process_cpu_usage`, `jvm_memory_used_bytes`) y errores 5xx junto a disponibilidad (`http_server_requests_seconds_count`, `up`).
 
-### Políticas de cumplimiento en 3 vías (IE5)
+### Políticas de cumplimiento (IE5)
 
 | Política | Herramienta | Verificación |
-|---|---|---|
+| --- | --- | --- |
 | Cobertura de pruebas al 100% | JaCoCo + JUnit + Cucumber | Job `test` (`mvn -B verify`) |
 | Calidad y seguridad de código | SonarCloud Quality Gate | Job `sonarqube` (`-Dsonar.qualitygate.wait=true`) |
-| Vulnerabilidades en dependencias y contenedor | Snyk SCA + Trivy + Dependabot | Jobs `security` (`high`) y `build` (`CRITICAL,HIGH`) |
-| Auditoría de secretos, Dockerfile, K8s y dashboards | Script propio [audit/auditoria.sh](audit/auditoria.sh) | Job `audit` (`exit 1` ante incumplimiento) |
-| Protección de ramas y entorno productivo | Flujo PR + `environment: production` en `pipeline.yml` (Branch Protection configurable por `admin`) | Integración por PR (`#6`, `#7`) y compuertas obligatorias sin `continue-on-error` |
+| Vulnerabilidades en dependencias e imagen | Snyk SCA + Trivy + Dependabot | Jobs `security` (`high`) y `build` (`CRITICAL,HIGH`) |
+| Secretos, Dockerfile, K8s y dashboard | Script propio [audit/auditoria.sh](audit/auditoria.sh) | Job `audit` (`exit 1` si encuentra fallas) |
+| Flujo de ramas y entorno productivo | Pull Requests + `environment: production` | PRs `#6` y `#7` con 5 compuertas sin `continue-on-error` (el rol colaborador no permite editar Branch Protection en `Settings`) |
 
-### Enlaces en vivo verificados (OpenShift Sandbox + GitHub Actions)
+### Enlaces en vivo (OpenShift Sandbox y GitHub Actions)
 
-- **App `pagos-svc`:** https://pagos-svc-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com/api/pagos
-- **Actuator Health:** https://pagos-svc-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com/actuator/health
-- **Métricas Prometheus (App):** https://pagos-svc-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com/actuator/prometheus
-- **Dashboard Grafana (4 métricas EP3):** https://grafana-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com/d/pagos-ep3-dashboard/pagos-ticketwave-observabilidad-y-ci-cd-ep3
-- **Prometheus UI (Targets + Alertas):** https://prometheus-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com
-- **Pushgateway (Métricas CI/CD):** https://pushgateway-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com
-- **SonarCloud Quality Gate:** https://sonarcloud.io/project/overview?id=benjamin1275_pagos-svc-ep3
-- **Pipeline en verde (7/7 jobs):** https://github.com/Mariana-FuentesG/DEVOPS/actions/runs/46101661607
-- **Demostración freno IE6 (PR #7 cerrado + Run en rojo con deploy `Skipped`):** https://github.com/Mariana-FuentesG/DEVOPS/pull/7 y https://github.com/Mariana-FuentesG/DEVOPS/actions/runs/46102264810
+- Página web `pagos-svc`: <https://pagos-svc-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com/>
+- Swagger UI: <https://pagos-svc-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com/swagger-ui/index.html>
+- API REST (`/api/pagos`): <https://pagos-svc-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com/api/pagos>
+- Actuator Health: <https://pagos-svc-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com/actuator/health>
+- Métricas Prometheus: <https://pagos-svc-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com/actuator/prometheus>
+- Dashboard Grafana: <https://grafana-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com/d/pagos-ep3-dashboard/pagos-ticketwave-observabilidad-y-ci-cd-ep3>
+- Prometheus UI (targets y alertas): <https://prometheus-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com>
+- Pushgateway: <https://pushgateway-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com>
+- SonarCloud: <https://sonarcloud.io/project/overview?id=benjamin1275_pagos-svc-ep3>
+- Ejecución completa en verde (7/7 jobs): <https://github.com/Mariana-FuentesG/DEVOPS/actions/runs/46101661607>
+- Prueba de freno IE6 (PR `#7` cerrado y ejecución en rojo): <https://github.com/Mariana-FuentesG/DEVOPS/pull/7> y <https://github.com/Mariana-FuentesG/DEVOPS/actions/runs/46102264810>
 
-### Demostración del freno automático (IE6)
+### Freno automático del pipeline (IE6)
 
-Ninguna compuerta crítica utiliza `continue-on-error: true`. Ante una falla de cobertura, Quality Gate, vulnerabilidad o secreto detectado por `audit/auditoria.sh`, el pipeline se detiene en rojo y omite (`Skipped`) los jobs `build`, `deploy` y `deploy-cloud`. La evidencia de ejecución fallida y su posterior corrección se documenta en [docs/05_Observabilidad_y_EP3.md](docs/05_Observabilidad_y_EP3.md).
+Ninguna compuerta usa `continue-on-error: true`. Si falla la cobertura, SonarCloud, Snyk, Trivy o `audit/auditoria.sh`, el pipeline se detiene en rojo y deja `build`, `deploy` y `deploy-cloud` en `Skipped`. El detalle de la prueba provocada con un secreto ficticio está en [docs/05_Observabilidad_y_EP3.md](docs/05_Observabilidad_y_EP3.md).
 
 ## Documentación adicional
 
@@ -206,8 +209,7 @@ Ninguna compuerta crítica utiliza `continue-on-error: true`. Ante una falla de 
 
 ## Uso de inteligencia artificial
 
-En EP2 se utilizó GitHub Copilot como apoyo para revisar requisitos, proponer estructura del pipeline y resolver incidencias técnicas.
-En EP3 se utilizó asistencia de IA (Antigravity / Gemini) exclusivamente como apoyo para estructurar archivos técnicos de infraestructura (`k8s/`, `monitoring/`, `audit/`), validar configuraciones de GitHub Actions y revisar brechas frente a la pauta, siguiendo las directrices de uso ético de IA de Duoc UC (https://bibliotecas.duoc.cl/ia). Toda configuración generada fue revisada, ejecutada y validada por el equipo, y las justificaciones técnicas, decisiones basadas en datos, conclusiones y reflexiones individuales son redactadas íntegramente por los estudiantes sin apoyo de IA.
+En EP2 se utilizó GitHub Copilot (GitHub, 2026) como apoyo para revisar requisitos, proponer la estructura inicial del pipeline y resolver incidencias técnicas. En EP3 se consultó a Gemini (Google, 2026) para resolver dudas técnicas, revisar configuraciones de Kubernetes, Prometheus/Grafana y depurar errores del workflow en GitHub Actions, siguiendo las orientaciones de uso ético de Bibliotecas Duoc UC (2025). Todo el contenido técnico fue revisado y probado en ejecuciones reales, y las justificaciones, conclusiones y reflexiones individuales fueron escritas de forma propia.
 
 ## Reflexiones individuales
 
@@ -221,8 +223,14 @@ para el flujo de github actions, testeo, integración de snyk, entre otros.
 
 ### Reflexión de Benjamin Gonzalez Araya (EP3)
 
-`[COMPLETAR POR BENJAMÍN — SIN IA: describir con tus propias palabras tu aprendizaje en EP3 (observabilidad, Kubernetes en la nube, métricas CI/CD, políticas de cumplimiento), tu contribución y las dificultades resueltas.]`
+A partir de esta evaluación logre comprender y aprender nuevamente un poco más acerca de las herramientas y buenas practicas del area DevOps y del flujo CI/CD, esta evaluación me permitio desplegar en Kubernetes y poder comprender de mejor manera conceptos, herramientas, flujos y el como funciona realmente un flujo CI/CD en producción, levantar y poder leer logs de manera sencilla, ademas de poder configurar alertas y dashboards para monitorear el servicio, lo cual es fundamental a la hora de desplegar en producción, permitiendo tener una mejor visión y control sobre el servicio.
 
-### Reflexión de Mariana Fuentes Gonzalez (EP2 / EP3)
+Aunque surgieron problemas durante el desarrollo de la misma como la falta de tiempo, compatibilidad con proyecto capstone y la más reciente falta de créditos en AWS Academy, se logró completar el objetivo de la evaluación y aprender un poco más de todo lo que se puede hacer con todas estas herramientas y flujos.
 
-`[COMPLETAR POR MARIANA — SIN IA: describir con tus propias palabras tu aprendizaje, tu contribución al proyecto y las dificultades que resolviste.]`
+> Nota: la Evaluación Parcial N°3 fue desarrollada de forma individual por Benjamín González Araya sobre el repositorio heredado de EP2 (`Mariana-FuentesG/DEVOPS`) para mantener el historial del proyecto.
+
+## Referencias
+
+- Bibliotecas Duoc UC. (2025). *Uso ético de la inteligencia artificial: cita y referencia en APA*. <https://bibliotecas.duoc.cl/ia>
+- GitHub. (2026). *GitHub Copilot* [Asistente de programación con IA]. <https://github.com/features/copilot>
+- Google. (2026). *Gemini* (versión de noviembre) [Modelo Grande de Lenguaje]. <https://gemini.google.com/>
