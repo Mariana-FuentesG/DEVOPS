@@ -151,8 +151,8 @@ Aunque surgieron problemas durante el desarrollo de la misma como la falta de ti
 
 ## Uso de inteligencia artificial y referencias
 
-Para consultas técnicas de configuración de Kubernetes, observabilidad y depuración del flujo en GitHub Actions se utilizó Gemini (Google, 2026) y, en la etapa previa de EP2, GitHub Copilot (GitHub, 2026), siguiendo la guía de uso ético de Bibliotecas Duoc UC (2025).
+Para consultas técnicas de configuración de Kubernetes, observabilidad y depuración del flujo en GitHub Actions se utilizó *Gemini 2.5 Pro* (Google, 2026) y, en la etapa previa de EP2, *GitHub Copilot* (GitHub, 2026), siguiendo la guía de uso ético de Bibliotecas Duoc UC (2025).
 
 - Bibliotecas Duoc UC. (2025). *Uso ético de la inteligencia artificial: cita y referencia en APA*. <https://bibliotecas.duoc.cl/ia>
-- GitHub. (2026). *GitHub Copilot* [Asistente de programación con IA]. <https://github.com/features/copilot>
-- Google. (2026). *Gemini* (versión de noviembre) [Modelo Grande de Lenguaje]. <https://gemini.google.com/>
+- GitHub. (2026). *GitHub Copilot* (versión de noviembre) [Modelo Grande de Lenguaje]. <https://github.com/features/copilot>
+- Google. (2026). *Gemini 2.5 Pro* (versión de noviembre) [Modelo Grande de Lenguaje]. <https://gemini.google.com/>

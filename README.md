@@ -209,7 +209,7 @@ Ninguna compuerta usa `continue-on-error: true`. Si falla la cobertura, SonarClo
 
 ## Uso de inteligencia artificial
 
-En EP2 se utilizó GitHub Copilot (GitHub, 2026) como apoyo para revisar requisitos, proponer la estructura inicial del pipeline y resolver incidencias técnicas. En EP3 se consultó a Gemini (Google, 2026) para resolver dudas técnicas, revisar configuraciones de Kubernetes, Prometheus/Grafana y depurar errores del workflow en GitHub Actions, siguiendo las orientaciones de uso ético de Bibliotecas Duoc UC (2025). Todo el contenido técnico fue revisado y probado en ejecuciones reales, y las justificaciones, conclusiones y reflexiones individuales fueron escritas de forma propia.
+En EP2 se utilizó *GitHub Copilot* (GitHub, 2026) como apoyo para revisar requisitos, proponer la estructura inicial del pipeline y resolver incidencias técnicas. En EP3 se consultó a *Gemini 2.5 Pro* (Google, 2026) para resolver dudas técnicas, revisar configuraciones de Kubernetes, Prometheus/Grafana y depurar errores del workflow en GitHub Actions, siguiendo las orientaciones de uso ético de Bibliotecas Duoc UC (2025). Todo el contenido técnico fue revisado y probado en ejecuciones reales, y las justificaciones, conclusiones y reflexiones individuales fueron escritas de forma propia.
 
 ## Reflexiones individuales
 
@@ -232,5 +232,5 @@ Aunque surgieron problemas durante el desarrollo de la misma como la falta de ti
 ## Referencias
 
 - Bibliotecas Duoc UC. (2025). *Uso ético de la inteligencia artificial: cita y referencia en APA*. <https://bibliotecas.duoc.cl/ia>
-- GitHub. (2026). *GitHub Copilot* [Asistente de programación con IA]. <https://github.com/features/copilot>
-- Google. (2026). *Gemini* (versión de noviembre) [Modelo Grande de Lenguaje]. <https://gemini.google.com/>
+- GitHub. (2026). *GitHub Copilot* (versión de noviembre) [Modelo Grande de Lenguaje]. <https://github.com/features/copilot>
+- Google. (2026). *Gemini 2.5 Pro* (versión de noviembre) [Modelo Grande de Lenguaje]. <https://gemini.google.com/>
