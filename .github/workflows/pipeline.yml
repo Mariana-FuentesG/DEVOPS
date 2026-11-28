@@ -289,9 +289,11 @@ jobs:
           verified=0
           for container in ${containers}; do
             echo "Verificando HTTP, Actuator y Prometheus dentro de ${container}"
-            if docker exec "${container}" wget -q -O /dev/null --timeout=10 http://127.0.0.1:8080/ \
-              && docker exec "${container}" wget -q -O - --timeout=10 http://127.0.0.1:8080/actuator/health | grep -q '"status":"UP"' \
-              && docker exec "${container}" wget -q -O - --timeout=10 http://127.0.0.1:8080/actuator/prometheus | grep -q 'application="pagos-svc"'; then
+            docker exec "${container}" wget -q -O /dev/null --timeout=10 http://127.0.0.1:8080/ || continue
+            HEALTH_OUT="$(docker exec "${container}" wget -q -O - --timeout=10 http://127.0.0.1:8080/actuator/health || true)"
+            PROM_OUT="$(docker exec "${container}" wget -q -O - --timeout=10 http://127.0.0.1:8080/actuator/prometheus || true)"
+            if grep -q '"status":"UP"' <<< "${HEALTH_OUT}" \
+              && grep -q 'application="pagos-svc"' <<< "${PROM_OUT}"; then
               verified=1
               break
             fi
