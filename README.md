@@ -7,7 +7,7 @@ usa Spring Boot, Java 25, Maven, Spring Data JPA y una base H2 en memoria.
 
 | Componente | Tecnología |
 |---|---|
-| Aplicación | Spring Boot 4.0.9 |
+| Aplicación | Spring Boot 4.0.10 |
 | Lenguaje | Java 25 |
 | Persistencia | Spring Data JPA + H2 |
 | Documentación | springdoc OpenAPI, Swagger UI y ReDoc |
@@ -149,7 +149,7 @@ La Evaluación Parcial 3 extiende la base de EP2 **sin reemplazar ni desactivar*
 
 - Salud general y probes Kubernetes: `/actuator/health`, `/actuator/health/readiness`, `/actuator/health/liveness`
 - Métricas en formato Prometheus: `/actuator/prometheus` (etiqueta `application="pagos-svc"`, CPU, memoria JVM, requests HTTP y errores 5xx)
-- Logs estructurados en salida estándar recolectados por Kubernetes / CloudWatch Logs
+- Logs estructurados en salida estándar (ISO-8601) recolectados por Kubernetes / OpenShift (`oc logs -l app=pagos-svc`)
 
 Verificación local rápida del stack completo con Prometheus + Pushgateway + Grafana:
 
@@ -177,7 +177,19 @@ curl http://localhost:8080/actuator/prometheus | head -n 20
 | Calidad y seguridad de código | SonarCloud Quality Gate | Job `sonarqube` (`-Dsonar.qualitygate.wait=true`) |
 | Vulnerabilidades en dependencias y contenedor | Snyk SCA + Trivy + Dependabot | Jobs `security` (`high`) y `build` (`CRITICAL,HIGH`) |
 | Auditoría de secretos, Dockerfile, K8s y dashboards | Script propio [audit/auditoria.sh](audit/auditoria.sh) | Job `audit` (`exit 1` ante incumplimiento) |
-| Protección de ramas y entorno productivo | GitHub Branch Protection Rules + Environment `production` | PR obligatorio, checks requeridos y aprobación |
+| Protección de ramas y entorno productivo | Flujo PR + `environment: production` en `pipeline.yml` (Branch Protection configurable por `admin`) | Integración por PR (`#6`, `#7`) y compuertas obligatorias sin `continue-on-error` |
+
+### Enlaces en vivo verificados (OpenShift Sandbox + GitHub Actions)
+
+- **App `pagos-svc`:** https://pagos-svc-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com/api/pagos
+- **Actuator Health:** https://pagos-svc-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com/actuator/health
+- **Métricas Prometheus (App):** https://pagos-svc-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com/actuator/prometheus
+- **Dashboard Grafana (4 métricas EP3):** https://grafana-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com/d/pagos-ep3-dashboard/pagos-ticketwave-observabilidad-y-ci-cd-ep3
+- **Prometheus UI (Targets + Alertas):** https://prometheus-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com
+- **Pushgateway (Métricas CI/CD):** https://pushgateway-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com
+- **SonarCloud Quality Gate:** https://sonarcloud.io/project/overview?id=benjamin1275_pagos-svc-ep3
+- **Pipeline en verde (7/7 jobs):** https://github.com/Mariana-FuentesG/DEVOPS/actions/runs/46101661607
+- **Demostración freno IE6 (PR #7 cerrado + Run en rojo con deploy `Skipped`):** https://github.com/Mariana-FuentesG/DEVOPS/pull/7 y https://github.com/Mariana-FuentesG/DEVOPS/actions/runs/46102264810
 
 ### Demostración del freno automático (IE6)
 
@@ -190,7 +202,7 @@ Ninguna compuerta crítica utiliza `continue-on-error: true`. Ante una falla de 
 - [API](docs/02_API.md)
 - [Pruebas](docs/03_Pruebas.md)
 - [Despliegue](docs/04_Despliegue.md)
-- [Observabilidad, EKS y Cumplimiento (EP3)](docs/05_Observabilidad_y_EP3.md)
+- [Observabilidad, Kubernetes Cloud y Cumplimiento (EP3)](docs/05_Observabilidad_y_EP3.md)
 
 ## Uso de inteligencia artificial
 

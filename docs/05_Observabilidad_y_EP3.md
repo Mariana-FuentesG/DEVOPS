@@ -56,7 +56,7 @@ flowchart LR
 | Dependencias Maven sin CVEs altos/críticos actualizables | Snyk SCA + Dependabot | Job `security` ejecuta `snyk test --severity-threshold=high --fail-on=upgradable` |
 | Imagen Docker sin CVEs críticos/altos parcheables en SO | Trivy (`aquasecurity/trivy-action`) | Job `build` escanea la imagen con `severity: CRITICAL,HIGH`, `exit-code: 1` |
 | Sin secretos hardcodeados, contenedor no-root, probes/límites K8s y dashboard completo | Script propio `audit/auditoria.sh` | Job `audit` falla con código de salida `1` ante cualquier hallazgo |
-| Revisión obligatoria y checks antes de integrar a `main` / `develop` | GitHub Branch Protection Rules + Environment `production` | Bloquea push directo y merge si falla algún status check requerido |
+| Revisión obligatoria y checks antes de integrar a `main` / `develop` | Flujo de Pull Requests + `environment: production` en `pipeline.yml` (y GitHub Branch Protection Rules configurable por el propietario `admin` del repositorio) | Integración por PR (`#6`, `#7`) con checks obligatorios sin `continue-on-error`; nota: en `Mariana-FuentesG/DEVOPS` la pestaña `Settings` (Branch Protection / Environment reviewers) requiere rol `admin` del propietario del repositorio |
 
 ---
 
@@ -94,24 +94,31 @@ El dashboard [monitoring/grafana-dashboard.json](../monitoring/grafana-dashboard
 
 ## 6. Registro de Evidencias (IE1 – IE6)
 
-Guardar las capturas en `docs/evidencias-ep3/` y completar los enlaces tras ejecutar en OpenShift Sandbox y GitHub:
+Guardar las capturas en `docs/evidencias-ep3/` (los enlaces en vivo ya verificados en OpenShift Developer Sandbox y GitHub Actions se detallan a continuación):
 
-- **IE1 (Monitoreo y logs):**
-  - URL pública `/actuator/health` y `/actuator/prometheus`: `[pegar URL y captura]`
-  - Logs del pod (`kubectl logs -l app=pagos-svc`): `[adjuntar captura]`
-  - Prometheus UI (Targets `UP` + Reglas de Alerta): `[pegar URL y captura]`
-- **IE2 (Despliegue Kubernetes en la nube por pipeline):**
-  - Run de GitHub Actions `deploy-cloud` en verde: `[pegar URL del run y captura]`
-  - Pods, Services, HPA y Routes en OpenShift Sandbox (`kubectl get pods,svc,hpa,route`): `[adjuntar captura]`
-  - Reporte de auto-reparación (`monitoring/reports/demo-autoreparacion-*.md`) y carga (`demo-carga-*.md`): `[adjuntar]`
-- **IE3 (Dashboard con 4 métricas):**
-  - URL y captura del Dashboard Grafana en la nube mostrando las 4 métricas: `[pegar URL y captura]`
-- **IE5 (Cumplimiento):**
-  - Captura de Quality Gate en SonarCloud: `[adjuntar captura]`
-  - Captura de Branch Protection Rules y Environment `production` en GitHub: `[adjuntar captura]`
-- **IE6 (Demostración del freno del pipeline):**
-  - Rama/PR con falla inyectada (`demo/freno-pipeline-ie6`): `[pegar URL del PR / run en rojo]`
-  - Captura del job de cumplimiento en rojo ❌ y `build` / `deploy` / `deploy-cloud` en `Skipped`: `[adjuntar captura]`
+- **IE1 (Monitoreo, salud, métricas y logs):**
+  - App pública `pagos-svc`: https://pagos-svc-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com/api/pagos
+  - Salud (`/actuator/health`): https://pagos-svc-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com/actuator/health (`status: UP`, probes `liveness` y `readiness` activos)
+  - Métricas Prometheus (`/actuator/prometheus`): https://pagos-svc-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com/actuator/prometheus
+  - Prometheus UI (Targets `pagos-svc` y `pushgateway` en estado `UP` + 4 reglas de alerta): https://prometheus-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com
+  - Logs del pod (`oc logs -l app=pagos-svc`): `[adjuntar captura en docs/evidencias-ep3/]`
+- **IE2 (Despliegue Kubernetes en la nube ejecutado por el pipeline):**
+  - Pull Request de integración EP3 (`feature/ep3-observabilidad` → `develop`): https://github.com/Mariana-FuentesG/DEVOPS/pull/6
+  - Run de GitHub Actions con los 7 jobs en verde (incluye `deploy` EP2 Swarm + `deploy-cloud` en OpenShift Sandbox): https://github.com/Mariana-FuentesG/DEVOPS/actions/runs/46101661607
+  - Pods, Services, HPA y Routes en OpenShift Sandbox (`oc get pods,svc,hpa,route`): `[adjuntar captura en docs/evidencias-ep3/]`
+  - Reporte de auto-reparación (`monitoring/demo-auto-reparacion.sh`) y prueba de carga (`monitoring/demo-prueba-carga.sh`): `[adjuntar si se ejecutan capturas locales]`
+- **IE3 (Dashboard Grafana con las 4 métricas obligatorias):**
+  - Dashboard Grafana en vivo (`Pagos (TicketWave) - Observabilidad y CI/CD (EP3)`): https://grafana-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com/d/pagos-ep3-dashboard/pagos-ticketwave-observabilidad-y-ci-cd-ep3
+  - Pushgateway CI/CD (expone `pagos_cicd_test_coverage_percent`, `pagos_cicd_deploy_duration_seconds` y `pagos_k8s_ready_replicas`): https://pushgateway-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com
+  - Captura del Dashboard Grafana mostrando las 4 métricas: `[adjuntar captura en docs/evidencias-ep3/]`
+- **IE5 (Cumplimiento automatizado):**
+  - Proyecto SonarCloud (Quality Gate Passed, 0 vulnerabilidades): https://sonarcloud.io/project/overview?id=benjamin1275_pagos-svc-ep3
+  - Captura de Quality Gate en SonarCloud: `[adjuntar captura en docs/evidencias-ep3/]`
+  - Control de flujo y `environment: production`: verificado en `.github/workflows/pipeline.yml` y PRs `#6`/`#7` (nota: la configuración de *Branch Protection Rules* en `Settings` requiere rol `admin` del propietario del repositorio).
+- **IE6 (Demostración del freno automático del pipeline):**
+  - PR con secreto ficticio inyectado (`demo/freno-pipeline-ie6`, cerrado sin mergear): https://github.com/Mariana-FuentesG/DEVOPS/pull/7
+  - Run en rojo demostrando `Auditoría de cumplimiento` = `failure` ❌ y `build`, `deploy`, `deploy-cloud` = `skipped`: https://github.com/Mariana-FuentesG/DEVOPS/actions/runs/46102264810
+  - Captura del grafo de jobs en GitHub Actions (rojo + `Skipped`): `[adjuntar captura en docs/evidencias-ep3/]`
 
 ---
 
