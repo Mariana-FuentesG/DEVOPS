@@ -345,7 +345,7 @@ jobs:
           echo "GHCR_LATEST=ghcr.io/${OWNER_LOWER}/pagos-svc:latest" >> "$GITHUB_ENV"
 
       - name: Login a GitHub Container Registry (GHCR)
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
