@@ -178,7 +178,7 @@ curl http://localhost:8080/actuator/prometheus | head -n 20
 | Calidad y seguridad de código | SonarCloud Quality Gate | Job `sonarqube` (`-Dsonar.qualitygate.wait=true`) |
 | Vulnerabilidades en dependencias e imagen | Snyk SCA + Trivy + Dependabot | Jobs `security` (`high`) y `build` (`CRITICAL,HIGH`) |
 | Secretos, Dockerfile, K8s y dashboard | Script propio [audit/auditoria.sh](audit/auditoria.sh) | Job `audit` (`exit 1` si encuentra fallas) |
-| Flujo de ramas y entorno productivo | Pull Requests + `environment: production` | PRs `#6` y `#7` con 5 compuertas sin `continue-on-error` (el rol colaborador no permite editar Branch Protection en `Settings`) |
+| Flujo de ramas protegido | GitHub Ruleset *Proteccion main y develop (EP3 IE5)* + `environment: production` | `main` y `develop` exigen Pull Request con 1 aprobación, conversaciones resueltas y los 5 checks en verde (`test`, `audit`, `security`, `sonarqube`, `build`); se bloquean force push y borrado de rama |
 
 ### Enlaces en vivo (OpenShift Sandbox y GitHub Actions)
 
@@ -209,7 +209,7 @@ Ninguna compuerta usa `continue-on-error: true`. Si falla la cobertura, SonarClo
 
 ## Uso de inteligencia artificial
 
-En EP2 se utilizó *GitHub Copilot* (GitHub, 2026) como apoyo para revisar requisitos, proponer la estructura inicial del pipeline y resolver incidencias técnicas. En EP3 se consultó a *Gemini 2.5 Pro* (Google, 2026) para resolver dudas técnicas, revisar configuraciones de Kubernetes, Prometheus/Grafana y depurar errores del workflow en GitHub Actions, siguiendo las orientaciones de uso ético de Bibliotecas Duoc UC (2025). Todo el contenido técnico fue revisado y probado en ejecuciones reales, y las justificaciones, conclusiones y reflexiones individuales fueron escritas de forma propia.
+En EP2 se utilizó *GitHub Copilot* (GitHub, 2026) como apoyo para revisar requisitos, proponer la estructura inicial del pipeline y resolver incidencias técnicas. En EP3 se consultó a *Gemini 2.5 Pro* (Google, 2026) para resolver dudas técnicas, revisar configuraciones de Kubernetes, Prometheus/Grafana y depurar errores del workflow en GitHub Actions. También se usó *Claude Opus 5.5* (Anthropic, 2026) para revisar el repositorio contra la pauta y documentar las reglas de protección de ramas, siguiendo las orientaciones de uso ético de Bibliotecas Duoc UC (2025). Todo el contenido técnico fue revisado y probado en ejecuciones reales, y las justificaciones, conclusiones y reflexiones individuales fueron escritas de forma propia.
 
 ## Reflexiones individuales
 
@@ -231,6 +231,7 @@ Aunque surgieron problemas durante el desarrollo de la misma como la falta de ti
 
 ## Referencias
 
+- Anthropic. (2026). *Claude Opus 5.5* (versión de noviembre) [Modelo Grande de Lenguaje]. <https://claude.ai/>
 - Bibliotecas Duoc UC. (2025). *Uso ético de la inteligencia artificial: cita y referencia en APA*. <https://bibliotecas.duoc.cl/ia>
 - GitHub. (2026). *GitHub Copilot* (versión de noviembre) [Modelo Grande de Lenguaje]. <https://github.com/features/copilot>
 - Google. (2026). *Gemini 2.5 Pro* (versión de noviembre) [Modelo Grande de Lenguaje]. <https://gemini.google.com/>
