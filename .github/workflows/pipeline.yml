@@ -193,7 +193,7 @@ jobs:
         uses: actions/checkout@v5
 
       - name: Configurar Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Construir imagen trazable
         uses: docker/build-push-action@v6
@@ -230,7 +230,7 @@ jobs:
         uses: actions/checkout@v5
 
       - name: Configurar Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Construir imagen para el stack
         uses: docker/build-push-action@v6
@@ -352,7 +352,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Configurar Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Construir y publicar imagen en GHCR
         uses: docker/build-push-action@v6
