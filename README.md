@@ -192,11 +192,12 @@ curl http://localhost:8080/actuator/prometheus | head -n 20
 - Pushgateway: <https://pushgateway-b-gonzalez5-dev.apps.rm2.thpm.p1.openshiftapps.com>
 - SonarCloud: <https://sonarcloud.io/project/overview?id=benjamin1275_pagos-svc-ep3>
 - Ejecución completa en verde (7/7 jobs): <https://github.com/Mariana-FuentesG/DEVOPS/actions/runs/46101661607>
-- Prueba de freno IE6 (PR `#7` cerrado y ejecución en rojo): <https://github.com/Mariana-FuentesG/DEVOPS/pull/7> y <https://github.com/Mariana-FuentesG/DEVOPS/actions/runs/46102264810>
+- Prueba de freno IE6 por seguridad (PR `#7` cerrado y ejecución en rojo): <https://github.com/Mariana-FuentesG/DEVOPS/pull/7> y <https://github.com/Mariana-FuentesG/DEVOPS/actions/runs/46102264810>
+- Prueba de freno IE6 por calidad (PR `#24`, cobertura 92% < 100%): <https://github.com/Mariana-FuentesG/DEVOPS/pull/24> y <https://github.com/Mariana-FuentesG/DEVOPS/actions/runs/46171939406>
 
 ### Freno automático del pipeline (IE6)
 
-Ninguna compuerta usa `continue-on-error: true`. Si falla la cobertura, SonarCloud, Snyk, Trivy o `audit/auditoria.sh`, el pipeline se detiene en rojo y deja `build`, `deploy` y `deploy-cloud` en `Skipped`. El detalle de la prueba provocada con un secreto ficticio está en [docs/05_Observabilidad_y_EP3.md](docs/05_Observabilidad_y_EP3.md).
+Ninguna compuerta usa `continue-on-error: true`. Si falla la cobertura, SonarCloud, Snyk, Trivy o `audit/auditoria.sh`, el pipeline se detiene en rojo y deja `build`, `deploy` y `deploy-cloud` en `Skipped`. Se demostraron dos casos: una falla de seguridad (secreto ficticio, PR `#7`) y una falla de calidad (funcionalidad sin pruebas que baja la cobertura a 92%, PR `#24`). El detalle está en [docs/05_Observabilidad_y_EP3.md](docs/05_Observabilidad_y_EP3.md).
 
 ## Documentación adicional
 

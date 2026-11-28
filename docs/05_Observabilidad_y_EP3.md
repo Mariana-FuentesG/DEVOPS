@@ -154,6 +154,15 @@ Todas las capturas corresponden a ejecuciones reales en GitHub Actions y Red Hat
 
 ![Freno automático del pipeline en GitHub Actions](evidencias-ep3/demo_freno.png)
 
+**Caso 1 — Falla crítica de seguridad (PR `#7`):** se inyectó un secreto ficticio; el job `audit` falló y el resto del flujo quedó en `skipped`.
+
+**Caso 2 — Falla crítica de calidad (PR `#24`):** se agregó el método `PagoService.totalPorEstado` sin pruebas unitarias. La regla `jacoco:check` del `pom.xml` exige 100% de cobertura de líneas y la cobertura bajó a 92%, por lo que `mvn -B verify` terminó en `BUILD FAILURE` (*"lines covered ratio is 0.92, but expected minimum is 1.00"*). El job `Pruebas y cobertura (JaCoCo)` falló, `sonarqube`, `build`, `deploy` y `deploy-cloud` quedaron en `skipped` y el ruleset de `develop` bloqueó el merge. El PR se cerró sin mergear.
+
+- PR de freno por calidad: <https://github.com/Mariana-FuentesG/DEVOPS/pull/24>
+- Ejecución en rojo: <https://github.com/Mariana-FuentesG/DEVOPS/actions/runs/46171939406>
+
+![Freno del pipeline por cobertura insuficiente](evidencias-ep3/demo_freno_calidad.png)
+
 ## 7. Conclusiones
 
 Como conclusión final, pasamos de compilar, probar y desplegar de manera local a tener visibilidad real en un entorno como lo es la nube, con logs, métricas, alertas y dashboard, pudiéndonos acercar un poco más a lo que sería realmente un despliegue y un flujo CI/CD en producción de manera controlada y en un entorno seguro, lo cual me ayudará y nos ayudará a futuro a comprender de manera más sencilla conceptos, herramientas, flujos y el cómo funciona realmente un flujo CI/CD en producción.
