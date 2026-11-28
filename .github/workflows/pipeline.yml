@@ -171,7 +171,7 @@ jobs:
           docker inspect --format='{{.Config.User}}' "${IMAGE_NAME}:${IMAGE_TAG}" | grep -Fx app
 
       - name: Escanear imagen con Trivy (CVEs CRITICAL/HIGH)
-        uses: aquasecurity/trivy-action@0.30.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: "${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}"
           vuln-type: "os"
