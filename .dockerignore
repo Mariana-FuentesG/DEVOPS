@@ -6,6 +6,12 @@ target/
 .git/
 .github/
 docs/
+k8s/
+monitoring/
+audit/
+infra/
+secrets.txt
+.env
 *.md
 *.pdf
 *.docx

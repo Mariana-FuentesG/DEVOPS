@@ -5,6 +5,7 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,9 +15,14 @@ env:
   IMAGE_TAG: ${{ github.sha }}
 
 jobs:
+  # ==========================================================================
+  # 1. PRUEBAS Y COBERTURA (EP2 + extracción de métrica JaCoCo para IE3)
+  # ==========================================================================
   test:
-    name: Pruebas y cobertura
+    name: Pruebas y cobertura (JaCoCo)
     runs-on: ubuntu-24.04
+    outputs:
+      coverage_pct: ${{ steps.jacoco_pct.outputs.coverage_pct }}
     steps:
       - name: Descargar código
         uses: actions/checkout@v5
@@ -28,8 +34,28 @@ jobs:
           java-version: "25"
           cache: maven
 
-      - name: Ejecutar pruebas y cobertura
+      - name: Ejecutar pruebas y verificar cobertura 100%
         run: mvn -B verify
+
+      - name: Extraer porcentaje de cobertura JaCoCo
+        id: jacoco_pct
+        run: |
+          PCT=$(python3 - <<'PYEOF'
+          import xml.etree.ElementTree as ET
+          tree = ET.parse("target/site/jacoco/jacoco.xml")
+          root = tree.getroot()
+          for counter in root.findall("counter"):
+              if counter.attrib.get("type") == "LINE":
+                  missed = int(counter.attrib["missed"])
+                  covered = int(counter.attrib["covered"])
+                  total = missed + covered
+                  pct = (covered / total * 100.0) if total else 0.0
+                  print(f"{pct:.2f}")
+                  break
+          PYEOF
+          )
+          echo "Cobertura de líneas JaCoCo: ${PCT}%"
+          echo "coverage_pct=${PCT}" >> "$GITHUB_OUTPUT"
 
       - name: Publicar reportes
         if: always()
@@ -41,8 +67,24 @@ jobs:
             target/cucumber/
             target/surefire-reports/
 
+  # ==========================================================================
+  # 2. AUDITORÍA PROPIA DE CUMPLIMIENTO (IE5 / IE6 — bloquea ante fallas)
+  # ==========================================================================
+  audit:
+    name: Auditoría de cumplimiento (secretos, Docker, K8s)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v5
+
+      - name: Ejecutar auditoría automatizada
+        run: bash audit/auditoria.sh
+
+  # ==========================================================================
+  # 3. ANÁLISIS DE SEGURIDAD EN DEPENDENCIAS — SNYK (EP2 + IE5 / IE6)
+  # ==========================================================================
   security:
-    name: Análisis de seguridad
+    name: Análisis de seguridad (Snyk)
     runs-on: ubuntu-24.04
     steps:
       - name: Descargar código
@@ -55,9 +97,59 @@ jobs:
         with:
           args: --severity-threshold=high --fail-on=upgradable
 
+  # ==========================================================================
+  # 4. QUALITY GATE — SONARCLOUD (IE5 / IE6 — bloquea si falla Quality Gate)
+  # ==========================================================================
+  sonarqube:
+    name: Quality Gate (SonarCloud)
+    needs: [test]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Descargar código (historial completo)
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Configurar Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Validar configuración de SonarCloud
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_ORG: ${{ vars.SONAR_ORGANIZATION }}
+          SONAR_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+        run: |
+          if [ -z "$SONAR_TOKEN" ]; then
+            echo "::error::Falta el secreto SONAR_TOKEN en Settings > Secrets > Actions."
+            exit 1
+          fi
+          if [ -z "$SONAR_ORG" ] || [ -z "$SONAR_KEY" ]; then
+            echo "::error::Faltan las variables SONAR_ORGANIZATION y/o SONAR_PROJECT_KEY en Settings > Variables > Actions."
+            exit 1
+          fi
+
+      - name: Ejecutar análisis y esperar Quality Gate
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_ORG: ${{ vars.SONAR_ORGANIZATION }}
+          SONAR_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+        run: |
+          mvn -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+            -Dsonar.organization="${SONAR_ORG}" \
+            -Dsonar.projectKey="${SONAR_KEY}" \
+            -Dsonar.qualitygate.wait=true \
+            -Dsonar.qualitygate.timeout=300
+
+  # ==========================================================================
+  # 5. CONSTRUIR IMAGEN DOCKER + ESCANEO TRIVY (EP2 + IE5 / IE6)
+  # ==========================================================================
   build:
-    name: Construir imagen Docker
-    needs: [test, security]
+    name: Construir imagen Docker y escanear (Trivy)
+    needs: [test, audit, security, sonarqube]
     runs-on: ubuntu-24.04
     steps:
       - name: Descargar código
@@ -70,14 +162,23 @@ jobs:
         run: |
           docker inspect --format='{{.Config.User}}' "${IMAGE_NAME}:${IMAGE_TAG}" | grep -Fx app
 
+      - name: Escanear imagen con Trivy (CVEs CRITICAL/HIGH)
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          image-ref: "${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}"
+          vuln-type: "os"
+          severity: "CRITICAL,HIGH"
+          ignore-unfixed: true
+          exit-code: "1"
+
+  # ==========================================================================
+  # 6. DESPLIEGUE SIMULADO EN DOCKER SWARM (EP2 conservado intacto)
+  # ==========================================================================
   deploy:
-    name: Despliegue simulado
-    needs: [test, security, build]
+    name: Despliegue simulado (EP2 Swarm)
+    needs: [test, audit, security, sonarqube, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    env:
-      IMAGE_NAME: duoc/casoejemplo-pagos
-      IMAGE_TAG: ${{ github.sha }}
     steps:
       - name: Descargar código
         uses: actions/checkout@v5
@@ -127,20 +228,22 @@ jobs:
           docker ps --filter label=com.docker.swarm.service.name=pagos_pagos-svc
           exit 1
 
-      - name: Verificar servicio desplegado
+      - name: Verificar servicio y endpoints de observabilidad
         shell: bash
         run: |
           containers=$(docker ps -q --filter label=com.docker.swarm.service.name=pagos_pagos-svc)
           verified=0
           for container in ${containers}; do
-            echo "Verificando HTTP dentro del contenedor ${container}"
-            if docker exec "${container}" wget -q -O /dev/null --timeout=10 http://127.0.0.1:8080/; then
+            echo "Verificando HTTP, Actuator y Prometheus dentro de ${container}"
+            if docker exec "${container}" wget -q -O /dev/null --timeout=10 http://127.0.0.1:8080/ \
+              && docker exec "${container}" wget -q -O - --timeout=10 http://127.0.0.1:8080/actuator/health | grep -q '"status":"UP"' \
+              && docker exec "${container}" wget -q -O - --timeout=10 http://127.0.0.1:8080/actuator/prometheus | grep -q 'application="pagos-svc"'; then
               verified=1
               break
             fi
           done
           if [ "${verified}" -ne 1 ]; then
-            echo "El servicio no respondió dentro de ningún contenedor saludable"
+            echo "El servicio o sus endpoints de observabilidad no respondieron correctamente"
             exit 1
           fi
 
@@ -159,3 +262,177 @@ jobs:
       - name: Detener entorno simulado
         if: always()
         run: docker stack rm pagos
+
+  # ==========================================================================
+  # 7. DESPLIEGUE EN KUBERNETES EN LA NUBE (RED HAT OPENSHIFT SANDBOX)
+  #    + PROMETHEUS + PUSHGATEWAY + GRAFANA + MÉTRICAS CI/CD (EP3: IE1/IE2/IE3)
+  # ==========================================================================
+  deploy-cloud:
+    name: Despliegue en Kubernetes Cloud (OpenShift) y observabilidad
+    needs: [test, audit, security, sonarqube, build, deploy]
+    if: github.event_name != 'pull_request'
+    environment: production
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Registrar inicio del despliegue
+        run: echo "DEPLOY_START_TS=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Descargar código
+        uses: actions/checkout@v5
+
+      - name: Calcular nombre de imagen en GHCR (minúsculas)
+        run: |
+          OWNER_LOWER="$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          echo "GHCR_IMAGE=ghcr.io/${OWNER_LOWER}/pagos-svc:${{ env.IMAGE_TAG }}" >> "$GITHUB_ENV"
+          echo "GHCR_LATEST=ghcr.io/${OWNER_LOWER}/pagos-svc:latest" >> "$GITHUB_ENV"
+
+      - name: Login a GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Construir y publicar imagen en GHCR
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.GHCR_IMAGE }}
+            ${{ env.GHCR_LATEST }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Instalar kubectl
+        uses: azure/setup-kubectl@v4
+        with:
+          version: v1.31.0
+
+      - name: Validar credenciales de OpenShift Sandbox
+        env:
+          OC_SERVER: ${{ secrets.OPENSHIFT_SERVER }}
+          OC_TOKEN: ${{ secrets.OPENSHIFT_TOKEN }}
+          OC_NS: ${{ secrets.OPENSHIFT_NAMESPACE }}
+        run: |
+          if [ -z "$OC_SERVER" ] || [ -z "$OC_TOKEN" ] || [ -z "$OC_NS" ]; then
+            echo "::error::Faltan secretos OPENSHIFT_SERVER, OPENSHIFT_TOKEN y/o OPENSHIFT_NAMESPACE."
+            exit 1
+          fi
+          kubectl --server="$OC_SERVER" --token="$OC_TOKEN" --namespace="$OC_NS" get pods
+
+      - name: Configurar imagePullSecret de GHCR en OpenShift
+        env:
+          OC_SERVER: ${{ secrets.OPENSHIFT_SERVER }}
+          OC_TOKEN: ${{ secrets.OPENSHIFT_TOKEN }}
+          OC_NS: ${{ secrets.OPENSHIFT_NAMESPACE }}
+          PULL_USER: ${{ github.actor }}
+          PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          K="kubectl --server=$OC_SERVER --token=$OC_TOKEN --namespace=$OC_NS"
+          $K create secret docker-registry ghcr-pull-secret \
+            --docker-server=ghcr.io \
+            --docker-username="$PULL_USER" \
+            --docker-password="$PULL_TOKEN" \
+            --dry-run=client -o yaml | $K apply -f -
+          $K patch serviceaccount default -p '{"imagePullSecrets":[{"name":"ghcr-pull-secret"}]}' || true
+
+      - name: Desplegar pagos-svc y observabilidad (Prometheus + Pushgateway + Grafana)
+        env:
+          OC_SERVER: ${{ secrets.OPENSHIFT_SERVER }}
+          OC_TOKEN: ${{ secrets.OPENSHIFT_TOKEN }}
+          OC_NS: ${{ secrets.OPENSHIFT_NAMESPACE }}
+        run: |
+          set -euo pipefail
+          K="kubectl --server=$OC_SERVER --token=$OC_TOKEN --namespace=$OC_NS"
+
+          mkdir -p k8s/rendered
+          sed "s|__IMAGE__|${GHCR_IMAGE}|g" k8s/deployment.yaml > k8s/rendered/deployment.yaml
+
+          # 1) Microservicio pagos-svc + Service + Route HTTPS + HPA
+          $K apply -f k8s/rendered/deployment.yaml
+          $K apply -f k8s/service.yaml
+          $K apply -f k8s/route.yaml
+          $K apply -f k8s/hpa.yaml
+
+          # 2) Observabilidad integrada en el mismo clúster (IE1/IE2/IE3)
+          $K apply -f k8s/monitoring/prometheus-config.yaml
+          $K apply -f k8s/monitoring/prometheus.yaml
+          $K apply -f k8s/monitoring/pushgateway.yaml
+
+          $K create configmap grafana-dashboard-ep3 \
+            --from-file=ep3-dashboard.json=monitoring/grafana-dashboard.json \
+            --dry-run=client -o yaml | $K apply -f -
+          $K apply -f k8s/monitoring/grafana.yaml
+
+          # 3) Esperar despliegues activos
+          $K rollout status deployment/pagos-svc --timeout=300s
+          $K rollout status deployment/prometheus --timeout=180s
+          $K rollout status deployment/pushgateway --timeout=180s
+          $K rollout status deployment/grafana --timeout=180s
+
+          $K get pods,svc,hpa,route
+
+      - name: Verificar endpoints públicos y empujar métricas CI/CD al Pushgateway
+        env:
+          OC_SERVER: ${{ secrets.OPENSHIFT_SERVER }}
+          OC_TOKEN: ${{ secrets.OPENSHIFT_TOKEN }}
+          OC_NS: ${{ secrets.OPENSHIFT_NAMESPACE }}
+          COVERAGE_PCT: ${{ needs.test.outputs.coverage_pct }}
+        run: |
+          set -euo pipefail
+          K="kubectl --server=$OC_SERVER --token=$OC_TOKEN --namespace=$OC_NS"
+
+          APP_HOST="$($K get route pagos-svc -o jsonpath='{.spec.host}')"
+          PROM_HOST="$($K get route prometheus -o jsonpath='{.spec.host}')"
+          PUSH_HOST="$($K get route pushgateway -o jsonpath='{.spec.host}')"
+          GRAF_HOST="$($K get route grafana -o jsonpath='{.spec.host}')"
+
+          echo "APP_URL=https://${APP_HOST}" >> "$GITHUB_ENV"
+          echo "PROM_URL=https://${PROM_HOST}" >> "$GITHUB_ENV"
+          echo "PUSH_URL=https://${PUSH_HOST}" >> "$GITHUB_ENV"
+          echo "GRAF_URL=https://${GRAF_HOST}" >> "$GITHUB_ENV"
+
+          # Validar disponibilidad, API de negocio (para poblar métricas HTTP) y /actuator/prometheus desde Internet
+          curl -sf "https://${APP_HOST}/actuator/health" | grep -q '"status":"UP"'
+          curl -sf "https://${APP_HOST}/api/pagos" >/dev/null
+          curl -sf "https://${APP_HOST}/actuator/prometheus" | grep -q 'application="pagos-svc"'
+
+          # Calcular tiempo de despliegue y réplicas Ready
+          END_TS="$(date +%s)"
+          DEPLOY_DURATION_SEC=$(( END_TS - DEPLOY_START_TS ))
+          READY_REPLICAS="$($K get deploy pagos-svc -o jsonpath='{.status.readyReplicas}')"
+          READY_REPLICAS="${READY_REPLICAS:-0}"
+
+          echo "DEPLOY_DURATION_SEC=${DEPLOY_DURATION_SEC}" >> "$GITHUB_ENV"
+          echo "READY_REPLICAS=${READY_REPLICAS}" >> "$GITHUB_ENV"
+          echo "Cobertura JaCoCo=${COVERAGE_PCT}% | Tiempo deploy=${DEPLOY_DURATION_SEC}s | Pods Ready=${READY_REPLICAS}"
+
+          # Empujar métricas CI/CD al Pushgateway del clúster (IE3)
+          printf '# TYPE pagos_cicd_test_coverage_percent gauge\npagos_cicd_test_coverage_percent %s\n# TYPE pagos_cicd_deploy_duration_seconds gauge\npagos_cicd_deploy_duration_seconds %s\n# TYPE pagos_k8s_ready_replicas gauge\npagos_k8s_ready_replicas %s\n' \
+            "${COVERAGE_PCT}" "${DEPLOY_DURATION_SEC}" "${READY_REPLICAS}" \
+            | curl --silent --show-error --fail --data-binary @- "https://${PUSH_HOST}/metrics/job/pagos_cicd"
+
+      - name: Resumen del despliegue en Kubernetes Cloud
+        if: success()
+        run: |
+          echo "### Despliegue en Kubernetes Cloud (OpenShift Sandbox) completado" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Imagen GHCR:** \`${{ env.GHCR_IMAGE }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Pods Ready:** \`${{ env.READY_REPLICAS }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Cobertura JaCoCo:** \`${{ needs.test.outputs.coverage_pct }}%\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Tiempo de despliegue:** \`${{ env.DEPLOY_DURATION_SEC }}s\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **App Pagos:** ${{ env.APP_URL }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Actuator Health:** ${{ env.APP_URL }}/actuator/health" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Métricas Prometheus (App):** ${{ env.APP_URL }}/actuator/prometheus" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Dashboard Grafana:** ${{ env.GRAF_URL }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Prometheus UI:** ${{ env.PROM_URL }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Pushgateway:** ${{ env.PUSH_URL }}" >> "$GITHUB_STEP_SUMMARY"

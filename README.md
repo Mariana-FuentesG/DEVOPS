@@ -141,6 +141,48 @@ para evitar depender del routing mesh del runner de GitHub. Las opciones
 al desplegar como stack. En Compose local se mantiene una instancia para evitar
 conflictos al publicar el puerto 8080.
 
+## Evidencias de la EP3
+
+La Evaluación Parcial 3 extiende la base de EP2 **sin reemplazar ni desactivar** ninguno de los controles previos. El detalle técnico y las plantillas de registro se encuentran en [docs/05_Observabilidad_y_EP3.md](docs/05_Observabilidad_y_EP3.md).
+
+### Endpoints de observabilidad incorporados (IE1)
+
+- Salud general y probes Kubernetes: `/actuator/health`, `/actuator/health/readiness`, `/actuator/health/liveness`
+- Métricas en formato Prometheus: `/actuator/prometheus` (etiqueta `application="pagos-svc"`, CPU, memoria JVM, requests HTTP y errores 5xx)
+- Logs estructurados en salida estándar recolectados por Kubernetes / CloudWatch Logs
+
+Verificación local rápida del stack completo con Prometheus + Pushgateway + Grafana:
+
+```bash
+docker compose -f docker-compose.yml -f monitoring/docker-compose.observability.yml up -d --build
+curl http://localhost:8080/actuator/health
+curl http://localhost:8080/actuator/prometheus | head -n 20
+```
+
+### Despliegue orquestado en Kubernetes Cloud (IE2)
+
+- Manifiestos versionados en `k8s/` (`deployment.yaml`, `service.yaml`, `route.yaml`, `hpa.yaml`) y stack de observabilidad integrado en `k8s/monitoring/` (`prometheus-config.yaml`, `prometheus.yaml`, `pushgateway.yaml`, `grafana.yaml`).
+- El job `deploy-cloud` de [pipeline.yml](.github/workflows/pipeline.yml) construye y publica la imagen en **GitHub Container Registry (`ghcr.io`)**, aplica automáticamente los manifiestos con `kubectl apply` en **Red Hat OpenShift Developer Sandbox** (Kubernetes en la nube), verifica `/actuator/health` y `/actuator/prometheus` por HTTPS público y empuja cobertura y tiempo de despliegue al Pushgateway.
+
+### Dashboard versionado con las 4 métricas clave (IE3)
+
+- Dashboard Grafana versionado como código en [monitoring/grafana-dashboard.json](monitoring/grafana-dashboard.json), aprovisionado automáticamente como ConfigMap (`grafana-dashboard-ep3`) por el pipeline junto con el datasource de Prometheus.
+- Métricas integradas: **tiempo de despliegue** (`pagos_cicd_deploy_duration_seconds`), **cobertura de pruebas** (`pagos_cicd_test_coverage_percent`), **uso de CPU y memoria** (`process_cpu_usage`, `jvm_memory_used_bytes`) y **errores 5xx / disponibilidad** (`http_server_requests_seconds_count`, `up`).
+
+### Políticas de cumplimiento en 3 vías (IE5)
+
+| Política | Herramienta | Verificación |
+|---|---|---|
+| Cobertura de pruebas al 100% | JaCoCo + JUnit + Cucumber | Job `test` (`mvn -B verify`) |
+| Calidad y seguridad de código | SonarCloud Quality Gate | Job `sonarqube` (`-Dsonar.qualitygate.wait=true`) |
+| Vulnerabilidades en dependencias y contenedor | Snyk SCA + Trivy + Dependabot | Jobs `security` (`high`) y `build` (`CRITICAL,HIGH`) |
+| Auditoría de secretos, Dockerfile, K8s y dashboards | Script propio [audit/auditoria.sh](audit/auditoria.sh) | Job `audit` (`exit 1` ante incumplimiento) |
+| Protección de ramas y entorno productivo | GitHub Branch Protection Rules + Environment `production` | PR obligatorio, checks requeridos y aprobación |
+
+### Demostración del freno automático (IE6)
+
+Ninguna compuerta crítica utiliza `continue-on-error: true`. Ante una falla de cobertura, Quality Gate, vulnerabilidad o secreto detectado por `audit/auditoria.sh`, el pipeline se detiene en rojo y omite (`Skipped`) los jobs `build`, `deploy` y `deploy-cloud`. La evidencia de ejecución fallida y su posterior corrección se documenta en [docs/05_Observabilidad_y_EP3.md](docs/05_Observabilidad_y_EP3.md).
+
 ## Documentación adicional
 
 - [Resumen](docs/00_Resumen.md)
@@ -148,16 +190,16 @@ conflictos al publicar el puerto 8080.
 - [API](docs/02_API.md)
 - [Pruebas](docs/03_Pruebas.md)
 - [Despliegue](docs/04_Despliegue.md)
+- [Observabilidad, EKS y Cumplimiento (EP3)](docs/05_Observabilidad_y_EP3.md)
 
 ## Uso de inteligencia artificial
 
-Se utilizó la IA de GitHub Copilot como apoyo para revisar los requisitos de la EP2,
-proponer la estructura del pipeline, detectar brechas en Docker/Compose y realizar consultas,
-dudas y problemas que fueron surgiendo durante la realización de la evaluación.
+En EP2 se utilizó GitHub Copilot como apoyo para revisar requisitos, proponer estructura del pipeline y resolver incidencias técnicas.
+En EP3 se utilizó asistencia de IA (Antigravity / Gemini) exclusivamente como apoyo para estructurar archivos técnicos de infraestructura (`k8s/`, `monitoring/`, `audit/`), validar configuraciones de GitHub Actions y revisar brechas frente a la pauta, siguiendo las directrices de uso ético de IA de Duoc UC (https://bibliotecas.duoc.cl/ia). Toda configuración generada fue revisada, ejecutada y validada por el equipo, y las justificaciones técnicas, decisiones basadas en datos, conclusiones y reflexiones individuales son redactadas íntegramente por los estudiantes sin apoyo de IA.
 
 ## Reflexiones individuales
 
-### Reflexión de Benjamin Gonzalez Araya
+### Reflexión de Benjamin Gonzalez Araya (EP2)
 
 A partir de esta evaluación logre aprender un poco más acerca de las herramientas y buenas practicas
 en el area DevOps, aprendí herramientas nuevas como Snyk, logre entender mejor el flujo ci/cd del actions en github,
@@ -165,7 +207,10 @@ la asignación de recursos a la hora de configurar un archivo docker, y siempre 
 error y problema que iba apareciendo. Mi contribución directa al proyecto fue configurar archivos docker, archivos .yaml
 para el flujo de github actions, testeo, integración de snyk, entre otros.
 
-### Reflexión de Mariana Fuentes Gonzalez
+### Reflexión de Benjamin Gonzalez Araya (EP3)
 
-Describir con tus propias palabras tu
-aprendizaje, tu contribución al proyecto y las dificultades que resolviste.
+`[COMPLETAR POR BENJAMÍN — SIN IA: describir con tus propias palabras tu aprendizaje en EP3 (observabilidad, Kubernetes en la nube, métricas CI/CD, políticas de cumplimiento), tu contribución y las dificultades resueltas.]`
+
+### Reflexión de Mariana Fuentes Gonzalez (EP2 / EP3)
+
+`[COMPLETAR POR MARIANA — SIN IA: describir con tus propias palabras tu aprendizaje, tu contribución al proyecto y las dificultades que resolviste.]`

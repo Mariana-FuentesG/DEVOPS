@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: pagos-svc
+  labels:
+    app: pagos-svc
+spec:
+  type: ClusterIP
+  selector:
+    app: pagos-svc
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP
