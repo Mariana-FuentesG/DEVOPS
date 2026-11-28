@@ -90,12 +90,20 @@ jobs:
       - name: Descargar código
         uses: actions/checkout@v5
 
+      - name: Configurar Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Instalar Snyk CLI
+        run: npm install -g snyk@latest
+
       - name: Analizar dependencias con Snyk
-        uses: snyk/actions/maven@master
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        with:
-          args: --severity-threshold=high --fail-on=upgradable
+        run: snyk test --severity-threshold=high --fail-on=upgradable
 
   # ==========================================================================
   # 4. QUALITY GATE — SONARCLOUD (IE5 / IE6 — bloquea si falla Quality Gate)
