@@ -100,10 +100,28 @@ jobs:
       - name: Instalar Snyk CLI
         run: npm install -g snyk@latest
 
+      - name: Resolver dependencias Maven antes de Snyk
+        run: mvn -B -q dependency:go-offline
+
       - name: Analizar dependencias con Snyk
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        run: snyk test --severity-threshold=high --fail-on=upgradable
+        run: |
+          set +e
+          for attempt in 1 2; do
+            snyk test --severity-threshold=high --fail-on=upgradable
+            code=$?
+            if [ "$code" -eq 0 ]; then
+              exit 0
+            elif [ "$code" -eq 1 ]; then
+              echo "::error::Snyk detectó vulnerabilidades High/Critical actualizables."
+              exit 1
+            else
+              echo "::warning::Snyk devolvió error transitorio (exit $code), intento $attempt/2..."
+              sleep 5
+            fi
+          done
+          exit "$code"
 
   # ==========================================================================
   # 4. QUALITY GATE — SONARCLOUD (IE5 / IE6 — bloquea si falla Quality Gate)
@@ -145,12 +163,23 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_ORG: ${{ vars.SONAR_ORGANIZATION }}
           SONAR_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
-          mvn -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
-            -Dsonar.organization="${SONAR_ORG}" \
-            -Dsonar.projectKey="${SONAR_KEY}" \
-            -Dsonar.qualitygate.wait=true \
-            -Dsonar.qualitygate.timeout=300
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            mvn -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+              -Dsonar.organization="${SONAR_ORG}" \
+              -Dsonar.projectKey="${SONAR_KEY}" \
+              -Dsonar.qualitygate.wait=true \
+              -Dsonar.qualitygate.timeout=300
+          else
+            # En plan Free de SonarCloud los push a ramas no principales requieren analizar contra la rama base del proyecto
+            env -u GITHUB_REF -u GITHUB_REF_NAME -u GITHUB_HEAD_REF -u GITHUB_BASE_REF \
+              mvn -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+              -Dsonar.organization="${SONAR_ORG}" \
+              -Dsonar.projectKey="${SONAR_KEY}" \
+              -Dsonar.qualitygate.wait=true \
+              -Dsonar.qualitygate.timeout=300
+          fi
 
   # ==========================================================================
   # 5. CONSTRUIR IMAGEN DOCKER + ESCANEO TRIVY (EP2 + IE5 / IE6)
