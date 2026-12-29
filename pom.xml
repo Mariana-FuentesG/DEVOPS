@@ -20,7 +20,7 @@
     <properties>
         <java.version>25</java.version>
         <springdoc.version>3.2.0</springdoc.version>
-        <cucumber.version>7.18.1</cucumber.version>
+        <cucumber.version>8.1.0</cucumber.version>
         <sonar.host.url>https://sonarcloud.io</sonar.host.url>
         <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
         <sonar.exclusions>k8s/**,monitoring/**,audit/**,docs/**,.github/**</sonar.exclusions>
